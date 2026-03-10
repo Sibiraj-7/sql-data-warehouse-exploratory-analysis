@@ -60,6 +60,10 @@ SELECT customer_name,
 	total_products,
 	customer_lifespan,
 	DATEDIFF(MONTH,last_order,GETDATE()) AS order_recency_in_months,
-	ROUND(CAST(total_sales AS FLOAT) / total_orders,2) AS average_order_value,
-	ROUND(CAST(total_sales AS FLOAT)/ customer_lifespan,2) AS average_monthly_spending
+	CASE WHEN total_orders = 0 THEN 0
+		 ELSE ROUND(CAST(total_sales AS FLOAT) / total_orders,2)
+	END AS average_order_value,
+	CASE WHEN customer_lifespan = 0 THEN 0
+		 ELSE ROUND(CAST(total_sales AS FLOAT) / customer_lifespan,2)
+	END AS average_monthly_spending
 FROM customer_metric
