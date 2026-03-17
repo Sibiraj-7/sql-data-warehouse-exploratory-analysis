@@ -66,4 +66,61 @@ SELECT customer_name,
 	CASE WHEN customer_lifespan = 0 THEN 0
 		 ELSE ROUND(CAST(total_sales AS FLOAT) / customer_lifespan,2)
 	END AS average_monthly_spending
-FROM customer_metric
+FROM customer_metric;
+
+/*
+=======================================================================================
+Product Report
+=======================================================================================
+Purpose:
+	- This report consolidates key product metrics and behaviours.
+
+Highlights:
+	1. Gathers essential fields such as product name,category,subcategory, and cost.
+	2. Segments products by revenue to identify High-performers, Mid-range and Low-performers.
+	3. Aggregates product-level metrics:
+		- total orders
+		- total sales
+		- total quantity sold
+		- total customers (unique) 
+		- lifespan (in months)
+	4. Calculate valuable KPIs: 
+		- recency (months since last sale)
+		- average order revenue (AOR)
+		- average monthly revenue
+=======================================================================================
+*/
+WITH product_details AS (
+	SELECT p.product_name,
+		p.category,
+		p.subcategory,
+		p.cost,
+		COUNT(DISTINCT s.order_number) AS total_orders,
+		SUM(s.sales_amount) AS total_revenue,
+		SUM(s.quantity) AS total_quantity,
+		COUNT(DISTINCT s.customer_key) AS total_customers,
+		DATEDIFF(MONTH,MIN(s.order_date),MAX(s.order_date)) + 1 AS product_lifespan,
+		MAX(s.order_date) AS recent_order
+	FROM gold.fact_sales AS s
+	LEFT JOIN gold.dim_products AS p
+	ON p.product_key = s.product_key
+	GROUP BY p.product_name,
+		p.category,
+		p.subcategory,
+		p.cost
+)
+
+SELECT *,
+	CASE WHEN total_revenue >= 50000 THEN 'HIGH'
+		WHEN total_revenue >= 10000 THEN 'MID'
+		ELSE 'LOW'
+	END AS product_performance,
+	DATEDIFF(MONTH,recent_order,GETDATE()) AS recency,
+	CASE WHEN total_orders = 0 THEN 0
+		 ELSE ROUND(CAST( total_revenue AS FLOAT) / total_orders,2)
+	END AS average_order_revenue,
+	CASE WHEN product_lifespan = 0 THEN 0
+		 ELSE ROUND(CAST( total_revenue AS FLOAT) / product_lifespan,2)
+	END AS average_monthly_revenue
+FROM product_details
+ORDER BY total_revenue DESC
